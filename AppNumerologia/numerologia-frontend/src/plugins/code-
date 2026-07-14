@@ -1,0 +1,940 @@
+
+
+
+<template>
+  <div class="payment-page">
+    <div class="payment-card">
+      <div class="premium-badge">Acceso Ilimitado</div>
+      
+      <h1 class="title">Suscripción Premium</h1>
+      <p class="description">
+        Desbloquea el poder de los números y descubre lo que el destino tiene preparado para ti.
+      </p>
+
+      <div class="price-box">
+        <span class="currency">$</span>
+        <span class="amount">4.999</span>
+        <span class="period">/ mes</span>
+      </div>
+
+      <ul class="benefits-list">
+        <li>
+          <span class="icon">✨</span>
+          <div class="benefit-text">
+            <strong>Lectura diaria personalizada</strong>
+            <p>Tu guía numerológica cada mañana.</p>
+          </div>
+        </li>
+        <li>
+          <span class="icon">🎰</span>
+          <div class="benefit-text">
+            <strong>Predicción de lotería</strong>
+            <p>Números de la suerte basados en tu vibración.</p>
+          </div>
+        </li>
+        <li>
+          <span class="icon">♾️</span>
+          <div class="benefit-text">
+            <strong>Consultas sin límites</strong>
+            <p>Acceso total a todas las herramientas.</p>
+          </div>
+        </li>
+      </ul>
+
+      <button
+        class="mp-button"
+        :disabled="loading"
+        @click="irAPagar"
+      >
+        <img src="https://http2.mlstatic.com/frontend-assets/sdk/mp-logo.svg" alt="MP" class="mp-logo" v-if="!loading"/>
+        <span>{{ loading ? "Procesando..." : "Activar Premium" }}</span>
+      </button>
+
+      <div class="footer-info">
+        <p class="secure-text">🔒 Pago seguro vía Mercado Pago</p>
+        <p class="cancel-anytime">Cancela cuando quieras</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+
+
+<script setup>
+import { ref, onMounted } from "vue";
+import { useRouter } from "vue-router"; // 👈 IMPORTANTE: Añadido
+import { crearPreferenciaMP } from "@/services/mercadopago.js";
+
+const router = useRouter(); // 👈 IMPORTANTE: Añadido
+const loading = ref(false);
+
+// const irAPagar = async () => {
+//   try {
+//     loading.value = true;
+//     console.log("Iniciando solicitud de pago (Navegación en Paralelo)...");
+
+//     const host = window.location.origin;
+    
+//     const datos = {
+//       back_urls: {
+//         // Asegúrate que esta ruta coincida con la de tu router
+//         success: `${host}/#/usuario/pago-exitoso`, 
+//         failure: `${host}/#/usuario/membresia`,
+//         pending: `${host}/#/usuario/membresia`,
+//       },
+//       auto_return: "approved",
+//       binary_mode: true
+//     };
+
+//     // 1. Llamamos al backend
+//     const response = await crearPreferenciaMP(datos);
+//     console.log("Preferencia creada:", response);
+
+//     const linkPago = response?.init_point || response?.data?.init_point;
+
+//     if (linkPago) {
+//       // 2. ABRIR MERCADO PAGO EN PESTAÑA NUEVA
+//       window.open(linkPago, '_blank');
+
+//       // 3. REDIRECCIÓN INMEDIATA EN LA APP ACTUAL
+//       // Usamos la ruta exacta a tu vista de éxito
+//       router.push('/usuario/pago-exitoso'); 
+      
+//     } else {
+//       throw new Error("No se recibió el enlace de pago del servidor");
+//     }
+//   } catch (error) {
+//     console.error("Error al iniciar pago:", error);
+//     const mensajeError = error.response?.data?.msg || error.message || "Error desconocido";
+//     alert(`No se pudo conectar con Mercado Pago: ${mensajeError}`);
+//   } finally {
+//     loading.value = false;
+//   }
+// };
+
+const irAPagar = async () => {
+  // 1. Abrimos una pestaña vacía INMEDIATAMENTE al hacer clic (evita el bloqueo de pop-ups)
+  const nuevaVentana = window.open('', '_blank');
+  nuevaVentana.document.write('<p>Cargando pasarela segura...</p>');
+
+  try {
+    loading.value = true;
+    const host = window.location.origin;
+    const datos = { /* tus back_urls */ };
+
+    const response = await crearPreferenciaMP(datos);
+    const linkPago = response?.init_point || response?.data?.init_point;
+
+    if (linkPago) {
+      // 2. Asignamos la URL real a la pestaña que ya abrimos
+      nuevaVentana.location.href = linkPago;
+
+      // 3. Redirigimos la app actual
+      // IMPORTANTE: Verifica si es '/usuario/pago-exitoso' o '/usuario/pago-exitoso'
+      router.push('/usuario/pago-exitoso'); 
+    } else {
+      nuevaVentana.close();
+      throw new Error("No se recibió el enlace");
+    }
+  } catch (error) {
+    if (nuevaVentana) nuevaVentana.close();
+    console.error(error);
+  } finally {
+    loading.value = false;
+  }
+};
+</script>
+
+<!-- <script setup>
+import { ref, onMounted } from "vue";
+import { crearPreferenciaMP } from "@/services/mercadopago.js";
+
+const loading = ref(false);
+let mp = null;
+
+onMounted(() => {
+  // Inicializamos el SDK de Mercado Pago
+  const publicKey = import.meta.env.VITE_PUBLIC_KEY;
+  if (publicKey) {
+    mp = new window.MercadoPago(publicKey, {
+      locale: "es-AR", // Ajusta según tu país (es-CO, es-MX, etc.)
+    });
+    console.log("Mercado Pago SDK inicializado");
+  } else {
+    console.error("Error: VITE_PUBLIC_KEY no encontrada en .env");
+  }
+});
+
+// const irAPagar = async () => {
+//   try {
+//     loading.value = true;
+//     console.log("Iniciando solicitud de pago (Redirección Directa)...");
+
+//     const host = window.location.origin;
+//     const datos = {
+//       back_urls: {
+//         // Redirección forzada: Asegúrate de que coincida exactamente con tu ruta en routes.js
+//         success: `${host}/#/usuario/pago-exitoso`,
+//         failure: `${host}/#/usuario/membresia`,
+//         pending: `${host}/#/usuario/membresia`,
+//       },
+//       auto_return: "approved",
+//       // El modo binario evita el estado 'en proceso' y fuerza un resultado inmediato (aprobado o rechazado)
+//       // Esto ayuda a evitar bloqueos de 'Challenge' y redirecciones fallidas.
+//       binary_mode: true,
+//       statement_descriptor: "Numerología Premium",
+//       external_reference: "premium_subscription_001"
+//     };
+
+//     const response = await crearPreferenciaMP(datos);
+//     console.log("Respuesta del servidor:", response);
+
+//     // Obtenemos el init_point (el enlace de pago seguro)
+//     const linkPago = response?.init_point || response?.data?.init_point;
+
+//     if (linkPago) {
+//       // REDIRECCIÓN DIRECTA: Forzamos la salida de localhost hacia MP
+//       // Al no usar el SDK (Modal/Brick), evadimos los bloqueos de trackers en el Challenge.
+//       window.location.assign(linkPago);
+//     } else {
+//       throw new Error("No se recibió el enlace de pago (init_point) del servidor");
+//     }
+//   } catch (error) {
+//     console.error("Error al iniciar pago:", error);
+//     const mensajeError = error.response?.data?.msg || error.message || "Error desconocido";
+//     alert(`No se pudo conectar con Mercado Pago: ${mensajeError}`);
+//   } finally {
+//     loading.value = false;
+//   }
+// };
+
+
+const irAPagar = async () => {
+  try {
+    loading.value = true;
+    console.log("Iniciando solicitud de pago (Navegación en Paralelo)...");
+
+    const host = window.location.origin;
+    
+    // Simplificamos los datos: el backend ya tiene los items y el precio.
+    // Solo enviamos las URLs por si acaso el usuario regresa manualmente.
+    const datos = {
+      back_urls: {
+        success: `${host}/#/usuario/pago-exitoso`,
+        failure: `${host}/#/usuario/membresia`,
+        pending: `${host}/#/usuario/membresia`,
+      },
+      auto_return: "approved",
+      binary_mode: true
+    };
+
+    // 1. Llamamos al backend para generar el link de pago
+    const response = await crearPreferenciaMP(datos);
+    console.log("Preferencia creada:", response);
+
+    const linkPago = response?.init_point || response?.data?.init_point;
+
+    if (linkPago) {
+      // 2. ABRIR MERCADO PAGO EN PESTAÑA NUEVA
+      // Esto permite que el proceso de pago ocurra de forma independiente.
+      window.open(linkPago, '_blank');
+
+      // 3. REDIRECCIÓN INMEDIATA EN LA APP ACTUAL
+      // El usuario podrá ver sus beneficios premium de una vez.
+      router.push('/usuario/pago-exitoso'); 
+      
+    } else {
+      throw new Error("No se recibió el enlace de pago del servidor");
+    }
+  } catch (error) {
+    console.error("Error al iniciar pago:", error);
+    const mensajeError = error.response?.data?.msg || error.message || "Error desconocido";
+    alert(`No se pudo conectar con Mercado Pago: ${mensajeError}`);
+  } finally {
+    loading.value = false;
+  }
+};
+</script> -->
+
+
+
+<style scoped>
+/* Contenedor Principal */
+.payment-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f6f7fb; /* Mantengo tu fondo original */
+  padding: 20px;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Tarjeta Elevada */
+.payment-card {
+  width: 100%;
+  max-width: 400px;
+  background: white;
+  padding: 40px 30px;
+  border-radius: 24px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+  text-align: center;
+  position: relative;
+  border: 1px solid rgba(0, 0, 0, 0.03);
+}
+
+/* Badge Superior */
+.premium-badge {
+  display: inline-block;
+  background: rgba(0, 158, 227, 0.1);
+  color: #009ee3;
+  padding: 6px 16px;
+  border-radius: 50px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin-bottom: 12px;
+  letter-spacing: -0.5px;
+}
+
+.description {
+  font-size: 15px;
+  color: #6b7280;
+  line-height: 1.5;
+  margin-bottom: 30px;
+}
+
+/* Caja de Precio */
+.price-box {
+  background: #f9fafb;
+  padding: 20px;
+  border-radius: 16px;
+  margin-bottom: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.currency {
+  font-size: 20px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.amount {
+  font-size: 42px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.period {
+  font-size: 16px;
+  color: #9ca3af;
+}
+
+/* Lista de Beneficios */
+.benefits-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 35px 0;
+  text-align: left;
+}
+
+.benefits-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.icon {
+  font-size: 20px;
+  background: #f3f4f6;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.benefit-text strong {
+  display: block;
+  font-size: 15px;
+  color: #374151;
+}
+
+.benefit-text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* Botón Mercado Pago */
+.mp-button {
+  width: 100%;
+  padding: 16px;
+  background: #009ee3; /* Color Mercado Pago */
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 4px 15px rgba(0, 158, 227, 0.3);
+}
+
+.mp-button:hover {
+  background: #008cd1;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 158, 227, 0.4);
+}
+
+.mp-button:active {
+  transform: translateY(0);
+}
+
+.mp-logo {
+  height: 20px;
+  filter: brightness(0) invert(1);
+}
+
+/* Footer */
+.footer-info {
+  margin-top: 20px;
+}
+
+.secure-text {
+  font-size: 13px;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+
+.cancel-anytime {
+  font-size: 11px;
+  color: #bdc3c7;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .payment-card {
+    padding: 30px 20px;
+  }
+}
+</style>
+
+<template>
+  <div class="payment-page">
+    <div class="payment-card">
+      <div class="premium-badge">Acceso Ilimitado</div>
+      
+      <h1 class="title">Suscripción Premium</h1>
+      <p class="description">
+        Desbloquea el poder de los números y descubre lo que el destino tiene preparado para ti.
+      </p>
+
+      <div class="price-box">
+        <span class="currency">$</span>
+        <span class="amount">4.999</span>
+        <span class="period">/ mes</span>
+      </div>
+
+      <ul class="benefits-list">
+        <li>
+          <span class="icon">✨</span>
+          <div class="benefit-text">
+            <strong>Lectura diaria personalizada</strong>
+            <p>Tu guía numerológica cada mañana.</p>
+          </div>
+        </li>
+        <li>
+          <span class="icon">🎰</span>
+          <div class="benefit-text">
+            <strong>Predicción de lotería</strong>
+            <p>Números de la suerte basados en tu vibración.</p>
+          </div>
+        </li>
+        <li>
+          <span class="icon">♾️</span>
+          <div class="benefit-text">
+            <strong>Consultas sin límites</strong>
+            <p>Acceso total a todas las herramientas.</p>
+          </div>
+        </li>
+      </ul>
+
+      <button
+        class="mp-button"
+        :disabled="loading"
+        @click="irAPagar"
+      >
+        <img src="https://http2.mlstatic.com/frontend-assets/sdk/mp-logo.svg" alt="MP" class="mp-logo" v-if="!loading"/>
+        <span>{{ loading ? "Procesando..." : "Activar Premium" }}</span>
+      </button>
+
+      <div class="manual-validation">
+        <div class="separator">
+          <span>O si ya pagaste</span>
+        </div>
+        
+        <p class="manual-text">Ingresa el # de operación para activar:</p>
+        
+        <div class="input-group">
+          <input 
+            v-model="paymentIdManual" 
+            type="text"
+            placeholder="Ej: 153743163957"
+            class="id-input"
+            :disabled="loadingValidar"
+          />
+          <button 
+            class="verify-button" 
+            @click="validarManual" 
+            :disabled="loadingValidar || !paymentIdManual"
+          >
+            {{ loadingValidar ? '...' : 'Activar' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="footer-info">
+        <p class="secure-text">🔒 Pago seguro vía Mercado Pago</p>
+        <p class="cancel-anytime">Cancela cuando quieras</p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref } from "vue";
+import { useRouter } from "vue-router";
+import { useAuthStore } from "@/store/auth.js";
+import { crearPreferenciaMP, validarPagoManualAPI } from "@/services/mercadopago.js";
+
+const router = useRouter();
+const authStore = useAuthStore();
+
+const loading = ref(false);
+const loadingValidar = ref(false);
+const paymentIdManual = ref("");
+
+/**
+ * Lógica principal: Pago con pestaña nueva y redirección paralela
+ */
+const irAPagar = async () => {
+  const nuevaVentana = window.open('', '_blank');
+  nuevaVentana.document.write('<p style="font-family: sans-serif; text-align: center; margin-top: 50px;">Cargando pasarela segura...</p>');
+
+  try {
+    loading.value = true;
+    const host = window.location.origin;
+    
+    const datos = {
+      back_urls: {
+        success: `${host}/#/usuario/pago-exitoso`, 
+        failure: `${host}/#/usuario/membresia`,
+        pending: `${host}/#/usuario/membresia`,
+      },
+      auto_return: "approved",
+      binary_mode: true
+    };
+
+    const response = await crearPreferenciaMP(datos);
+    const linkPago = response?.init_point || response?.data?.init_point;
+
+    if (linkPago) {
+      nuevaVentana.location.href = linkPago;
+      // Redirigimos la app actual al éxito para que vea los beneficios
+      router.push('/usuario/pago-exitoso'); 
+    } else {
+      nuevaVentana.close();
+      throw new Error("No se recibió el enlace de pago");
+    }
+  } catch (error) {
+    if (nuevaVentana) nuevaVentana.close();
+    console.error("Error al iniciar pago:", error);
+    alert("No se pudo conectar con Mercado Pago");
+  } finally {
+    loading.value = false;
+  }
+};
+
+/**
+ * Lógica Plan B: Validar el # de operación manualmente
+ */
+const validarManual = async () => {
+  try {
+    loadingValidar.value = true;
+    const res = await validarPagoManualAPI(paymentIdManual.value);
+    
+    if (res.success) {
+      // Actualizamos Pinia localmente
+      authStore.setAuth({
+        token: authStore.token,
+        usuario: { ...authStore.usuario, estado: 'activo' }
+      });
+      
+      alert("¡Pago verificado! Tu cuenta ahora es Premium.");
+      router.push('/usuario/pago-exitoso');
+    }
+  } catch (error) {
+    console.error(error);
+    alert(error.msg || "El ID de operación no es válido o el pago no está aprobado.");
+  } finally {
+    loadingValidar.value = false;
+  }
+};
+</script>
+
+
+<style scoped>
+/* Estilos existentes que ya tenías... */
+/* Estilos existentes que ya tenías... */
+
+.manual-validation {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 15px;
+}
+
+.separator::before, .separator::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.separator span {
+  padding: 0 10px;
+  font-size: 12px;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.manual-text {
+  font-size: 13px;
+  color: #4b5563;
+  margin-bottom: 10px;
+}
+
+.input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.id-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1.5px solid #f3f4f6;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.id-input:focus {
+  border-color: #009ee3;
+}
+
+.verify-button {
+  padding: 10px 16px;
+  background: #f3f4f6;
+  color: #374151;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.verify-button:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.verify-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Resto de tus estilos (mp-button, titles, etc) */
+.manual-validation {
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 15px;
+}
+
+.separator::before, .separator::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.separator span {
+  padding: 0 10px;
+  font-size: 12px;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.manual-text {
+  font-size: 13px;
+  color: #4b5563;
+  margin-bottom: 10px;
+}
+
+.input-group {
+  display: flex;
+  gap: 8px;
+}
+
+.id-input {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1.5px solid #f3f4f6;
+  border-radius: 10px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.3s;
+}
+
+.id-input:focus {
+  border-color: #009ee3;
+}
+
+.verify-button {
+  padding: 10px 16px;
+  background: #f3f4f6;
+  color: #374151;
+  border: none;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.verify-button:hover:not(:disabled) {
+  background: #e5e7eb;
+}
+
+.verify-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Resto de tus estilos (mp-button, titles, etc) */
+</style>
+
+
+<style scoped>
+/* Contenedor Principal */
+.payment-page {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f6f7fb; /* Mantengo tu fondo original */
+  padding: 20px;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Tarjeta Elevada */
+.payment-card {
+  width: 100%;
+  max-width: 400px;
+  background: white;
+  padding: 40px 30px;
+  border-radius: 24px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+  text-align: center;
+  position: relative;
+  border: 1px solid rgba(0, 0, 0, 0.03);
+}
+
+/* Badge Superior */
+.premium-badge {
+  display: inline-block;
+  background: rgba(0, 158, 227, 0.1);
+  color: #009ee3;
+  padding: 6px 16px;
+  border-radius: 50px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin-bottom: 12px;
+  letter-spacing: -0.5px;
+}
+
+.description {
+  font-size: 15px;
+  color: #6b7280;
+  line-height: 1.5;
+  margin-bottom: 30px;
+}
+
+/* Caja de Precio */
+.price-box {
+  background: #f9fafb;
+  padding: 20px;
+  border-radius: 16px;
+  margin-bottom: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.currency {
+  font-size: 20px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.amount {
+  font-size: 42px;
+  font-weight: 800;
+  color: #111827;
+}
+
+.period {
+  font-size: 16px;
+  color: #9ca3af;
+}
+
+/* Lista de Beneficios */
+.benefits-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 35px 0;
+  text-align: left;
+}
+
+.benefits-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.icon {
+  font-size: 20px;
+  background: #f3f4f6;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+.benefit-text strong {
+  display: block;
+  font-size: 15px;
+  color: #374151;
+}
+
+.benefit-text p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+/* Botón Mercado Pago */
+.mp-button {
+  width: 100%;
+  padding: 16px;
+  background: #009ee3; /* Color Mercado Pago */
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 4px 15px rgba(0, 158, 227, 0.3);
+}
+
+.mp-button:hover {
+  background: #008cd1;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 158, 227, 0.4);
+}
+
+.mp-button:active {
+  transform: translateY(0);
+}
+
+.mp-logo {
+  height: 20px;
+  filter: brightness(0) invert(1);
+}
+
+/* Footer */
+.footer-info {
+  margin-top: 20px;
+}
+
+.secure-text {
+  font-size: 13px;
+  color: #9ca3af;
+  margin-bottom: 4px;
+}
+
+.cancel-anytime {
+  font-size: 11px;
+  color: #bdc3c7;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Responsive */
+@media (max-width: 480px) {
+  .payment-card {
+    padding: 30px 20px;
+  }
+}
+</style>
